@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect, collectAuthoredCoverage } from './coverage-fixture';
 
 const saveKey = 'blockfield.world.v1';
 
@@ -84,6 +85,7 @@ test('new world cancellation preserves the save and confirmation replaces it per
     seed: newSeed, edits: [], flying: false,
   });
 
+  await collectAuthoredCoverage(page);
   await page.reload();
   await page.waitForFunction(() => Boolean((window as any).__BLOCKFIELD__));
   expect(await page.evaluate(() => (window as any).__BLOCKFIELD__.world.seed)).toBe(newSeed);

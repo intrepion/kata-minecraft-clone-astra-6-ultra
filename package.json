@@ -29,6 +29,8 @@
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@types/three": "^0.187.0",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
     "typescript": "^7.0.2",
     "vite": "^8.3.1"
   }
