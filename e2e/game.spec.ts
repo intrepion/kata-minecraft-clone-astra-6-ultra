@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect, collectAuthoredCoverage } from './coverage-fixture';
 
 async function ready(page: Page) {
   await page.goto('/');
@@ -69,6 +70,7 @@ test('blocks can be broken, placed, and restored after reloading', async ({ page
   await page.keyboard.press('b');
   expect(await page.evaluate(() => (window as any).__BLOCKFIELD__.world.getBlock(10, 15, 22))).toBe(8);
   await page.evaluate(() => (window as any).__BLOCKFIELD__.save());
+  await collectAuthoredCoverage(page);
   await page.reload();
   await page.waitForFunction(() => Boolean((window as any).__BLOCKFIELD__));
   expect(await page.evaluate(() => (window as any).__BLOCKFIELD__.world.getBlock(10, 15, 22))).toBe(8);
@@ -102,6 +104,7 @@ test('touch players can explore, move, descend, and pause', async ({ browser }) 
     await page.screenshot({ path: 'test-results/gameplay-mobile.png' });
     await page.getByRole('button', { name: 'Pause game', exact: true }).tap();
     await expect(page.getByRole('dialog')).toBeVisible();
+    await collectAuthoredCoverage(page);
   } finally {
     await context.close();
   }
