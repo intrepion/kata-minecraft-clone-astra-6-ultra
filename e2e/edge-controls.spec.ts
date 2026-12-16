@@ -180,3 +180,63 @@ test('build attempts, panel backdrop and backgrounding preserve the saved sessio
   });
   await expect(dialog).toBeVisible();
 });
+
+test('explore starts flying, losing pointer capture pauses, and sound-free mode stays playable', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let locked: Element | null = null;
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => locked });
+    HTMLCanvasElement.prototype.requestPointerLock = async function () {
+      locked = this;
+      document.dispatchEvent(new Event('pointerlockchange'));
+    };
+    document.exitPointerLock = () => {
+      locked = null;
+      document.dispatchEvent(new Event('pointerlockchange'));
+    };
+    Object.defineProperty(window, 'AudioContext', { configurable: true, value: undefined });
+    Object.defineProperty(window, 'webkitAudioContext', { configurable: true, value: undefined });
+  });
+  await page.goto('/');
+  await page.keyboard.press('8');
+  await expect.poll(() => page.evaluate(() => (window as any).__BLOCKFIELD__?.state.started)).toBe(false);
+  await page.getByRole('button', { name: 'Explore the world' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__BLOCKFIELD__.player.flying)).toBe(true);
+  const canvas = page.locator('#game-canvas');
+  const yaw = await page.evaluate(() => (window as any).__BLOCKFIELD__.player.yaw);
+  await canvas.dispatchEvent('mousemove', { bubbles: true, movementX: 40, movementY: 0 });
+  await expect.poll(() => page.evaluate(() => (window as any).__BLOCKFIELD__.player.yaw)).not.toBe(yaw);
+  await page.keyboard.press('9');
+  await expect.poll(() => page.evaluate(() => (window as any).__BLOCKFIELD__.state.selected)).toBe(8);
+  await page.evaluate(() => document.exitPointerLock());
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__BLOCKFIELD__.state.playing)).toBe(false);
+  await page.getByRole('button', { name: /back to the good stuff/i }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__BLOCKFIELD__.state.playing)).toBe(true);
+});
+
+test('clouds wrap as they drift and view distance and night update the actual scene', async ({ page }) => {
+  await page.goto('/');
+  const atmosphere = await page.evaluate(async () => {
+    const modulePath = '/src/atmosphere.ts';
+    const threePath = '/node_modules/three/build/three.module.js';
+    const [{ Atmosphere }, THREE] = await Promise.all([import(modulePath), import(threePath)]);
+    const scene = new THREE.Scene();
+    const sky = new Atmosphere(scene);
+    const cloudLayer = scene.children.find((child: any) => child.isGroup);
+    const edge = cloudLayer.children[0];
+    edge.position.x = 149.99;
+    sky.setDay(false);
+    sky.setDistance(80);
+    sky.update(0.1);
+    const fog = [scene.fog.near, scene.fog.far];
+    const opacity = scene.children.find((child: any) => child.isPoints).material.opacity;
+    return { x: edge.position.x, fog, opacity, count: cloudLayer.children.length };
+  });
+  expect(atmosphere.x).toBe(-150);
+  expect(atmosphere.fog).toEqual([48, 132]);
+  expect(atmosphere.opacity).toBeGreaterThan(0);
+  expect(atmosphere.opacity).toBeLessThan(0.85);
+  expect(atmosphere.count).toBe(14);
+});

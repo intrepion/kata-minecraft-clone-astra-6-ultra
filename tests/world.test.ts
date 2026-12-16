@@ -196,3 +196,20 @@ test('disposing a world releases geometry, materials, and atlas without removing
   assert.deepEqual(scene.children, [unrelated]);
   assert.deepEqual(world.getMeshes(), []);
 });
+
+test('load ignores malformed edit keys, and columns outside the finite world have no height', () => {
+  const baseline = new VoxelWorld(new THREE.Scene());
+  const restored = new VoxelWorld(new THREE.Scene(), 38176, [
+    ['damaged', 3], ['1,40', 3], ['0.5,40,0', 3], ['300,40,0', 3], ['0,40,0', 3],
+  ]);
+  try {
+    assert.equal(restored.getHeight(-1000, 0), -1);
+    assert.equal(restored.getHeight(0, 1000), -1);
+    assert.equal(restored.getBlock(0, 40, 0), 3);
+    assert.equal(restored.getBlock(1, 40, 0), baseline.getBlock(1, 40, 0));
+    assert.deepEqual(restored.getEdits(), [['0,40,0', 3]]);
+  } finally {
+    baseline.dispose();
+    restored.dispose();
+  }
+});
