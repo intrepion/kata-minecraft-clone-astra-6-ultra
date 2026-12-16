@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import coverage from 'istanbul-lib-coverage';
@@ -73,3 +73,6 @@ function entry(name, result) {
 for (const path of map.files())
   entry(path, map.fileCoverageFor(path).toSummary());
 entry('TOTAL', map.getCoverageSummary());
+
+if (process.env.COVERAGE_OUTPUT)
+  writeFileSync(process.env.COVERAGE_OUTPUT, JSON.stringify(map.toJSON()));

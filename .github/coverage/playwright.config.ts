@@ -10,9 +10,11 @@ export default defineConfig({
   use: {
     ...base.use,
     baseURL: 'http://127.0.0.1:43184',
+    ...(process.env.COVERAGE_LOCAL_SANDBOX === '1' ? { screenshot: 'off', trace: 'off' } : {}),
     launchOptions: {
       ...base.use?.launchOptions,
       ...(chromium ? { executablePath: chromium } : {}),
+      ...(process.env.COVERAGE_LOCAL_SANDBOX === '1' ? { chromiumSandbox: true } : {}),
     },
   },
   webServer: {

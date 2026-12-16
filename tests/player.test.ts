@@ -131,3 +131,49 @@ test('restored positions are brought inside body bounds and out of solid terrain
   assert.ok(buried.position.z < 0);
   assert.ok(Math.abs(buried.position.y - 3) < 0.001);
 });
+
+test('look sensitivity preserves yaw direction and clamps pitch at both poles', () => {
+  const player = new Player(world());
+  player.look(25, -10000, 2);
+  assert.ok(Math.abs(player.yaw + 0.1) < 1e-12);
+  assert.ok(Math.abs(player.pitch - (Math.PI / 2 - 0.01)) < 1e-12);
+  player.look(-25, 10000);
+  assert.ok(Math.abs(player.yaw + 0.05) < 1e-12);
+  assert.ok(Math.abs(player.pitch - (-Math.PI / 2 + 0.01)) < 1e-12);
+});
+
+test('invalid deltas do not change motion and changing worlds clears flight and view', () => {
+  const player = new Player(world());
+  player.look(100, 20);
+  player.toggleFlight();
+  const oldPosition = player.position.clone();
+  for (const dt of [0, -0.5, NaN, Infinity]) {
+    player.update(dt, new Set(['KeyW', 'ShiftRight']));
+    assert.deepEqual(player.position.toArray(), oldPosition.toArray());
+  }
+  const replacement = { ...world(), getSpawn: () => new Vector3(6.5, 2, -1.5) };
+  player.setWorld(replacement);
+  assert.deepEqual(player.position.toArray(), [6.5, 2, -1.5]);
+  assert.deepEqual(player.velocity.toArray(), [0, 0, 0]);
+  assert.equal(player.flying, false);
+  assert.equal(player.yaw, 0);
+  assert.equal(player.pitch, -0.12);
+});
+
+test('right Shift sprints, and diagonal flight divides speed across vertical and horizontal travel', () => {
+  const walking = new Player(world());
+  const running = new Player(world());
+  simulate(walking, 0.2, ['KeyW']);
+  simulate(running, 0.2, ['KeyW', 'ShiftRight']);
+  assert.ok(running.position.z < walking.position.z);
+
+  const forward = new Player(world());
+  const diagonal = new Player(world());
+  forward.toggleFlight();
+  diagonal.toggleFlight();
+  const origin = forward.position.clone();
+  simulate(forward, 0.2, ['KeyW']);
+  simulate(diagonal, 0.2, ['KeyW', 'Space']);
+  assert.ok(diagonal.position.y > origin.y && diagonal.position.z < origin.z);
+  assert.ok(Math.abs(diagonal.position.distanceTo(origin) - forward.position.distanceTo(origin)) < 1e-10);
+});

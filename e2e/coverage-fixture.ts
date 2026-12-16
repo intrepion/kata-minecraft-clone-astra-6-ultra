@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 
 export async function collectAuthoredCoverage(page: Page) {
   const directory = process.env.BLOCKFIELD_COVERAGE_RAW;
@@ -16,11 +16,18 @@ export async function collectAuthoredCoverage(page: Page) {
   );
 }
 
-test.afterEach(async ({ page }, info) => {
-  // Tests that create their own contexts collect before closing them.
-  if (info.status === 'passed' && page.url().startsWith('http://127.0.0.1:')) {
-    await collectAuthoredCoverage(page);
-  }
+const test = base.extend<{ authoredCoverage: void }>({
+  authoredCoverage: [
+    async ({ page }, use, info) => {
+      await use();
+      // This fixture runs in every importing spec, even when Playwright
+      // caches the helper module. Isolated contexts can also collect explicitly.
+      if (info.status === 'passed' && page.url().startsWith('http://127.0.0.1:')) {
+        await collectAuthoredCoverage(page);
+      }
+    },
+    { auto: true },
+  ],
 });
 
 export { test, expect };
